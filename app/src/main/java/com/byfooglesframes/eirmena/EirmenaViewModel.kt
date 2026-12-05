@@ -19,6 +19,15 @@ import com.byfooglesframes.eirmena.datos.FormatoInvalido
 import com.byfooglesframes.eirmena.datos.Json
 import com.byfooglesframes.eirmena.datos.RegistroDia
 import com.byfooglesframes.eirmena.datos.Respaldo
+import com.byfooglesframes.eirmena.datos.RespaldoAuto
+import com.byfooglesframes.eirmena.datos.EstadoRespaldoAuto
+import com.byfooglesframes.eirmena.datos.Turno
+import com.byfooglesframes.eirmena.datos.ItemCompra
+import com.byfooglesframes.eirmena.datos.Contraccion
+import com.byfooglesframes.eirmena.datos.SesionMovimientos
+import com.byfooglesframes.eirmena.educacion.Contadores
+import com.byfooglesframes.eirmena.widget.WidgetEirmena
+import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -29,12 +38,18 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+private const val MAX_REGISTROS = 300
+
 /** Un respaldo ya leído que espera que la persona elija reemplazar o combinar. */
 data class ImportacionPendiente(val datos: Datos, val dias: Int)
 
 class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
     private val almacen = Almacen(app)
     val bloqueo = Bloqueo(app)
+    val respaldoAuto = RespaldoAuto(app)
+    private val _estadoAuto = MutableStateFlow(respaldoAuto.estado())
+    val estadoAuto: StateFlow<EstadoRespaldoAuto> = _estadoAuto.asStateFlow()
+
 
     private val _datos = MutableStateFlow(Datos())
     val datos: StateFlow<Datos> = _datos.asStateFlow()
@@ -67,10 +82,14 @@ class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             _cargado.value = true
-            if (Curiosidades.porId(_datos.value.ajustes.proximaCarta) == null) {
-                cambiarAjustes { it.copy(proximaCarta = Curiosidades.sortear(null).id) }
+            // La carta que espera tiene que ser del mazo que corresponde (con el trofeo ganado, la Corona).
+            val a = _datos.value.ajustes
+            val cartaVieja = Curiosidades.porId(a.proximaCarta) == null || (a.trofeo != null && !Curiosidades.esEstrella(a.proximaCarta))
+            if (a.corona == null && cartaVieja) {
+                cambiarAjustes { it.copy(proximaCarta = Curiosidades.sortear(null, it.trofeo != null, false)?.id) }
             }
             reprogramar(_datos.value)
+            respaldarSiToca()
         }
         // Si una notificación cambió los datos (p. ej. "Ya la tomé"), se recargan.
         viewModelScope.launch { Almacen.cambios.drop(1).collect { recargar() } }
@@ -81,12 +100,16 @@ class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             val leidos = withContext(Dispatchers.IO) { try { almacen.cargar() } catch (e: Exception) { null } }
             if (leidos != null) _datos.value = leidos
+            respaldarSiToca()
         }
     }
 
     private fun reprogramar(datos: Datos) {
         val app = getApplication<Application>()
-        viewModelScope.launch(Dispatchers.Default) { try { Planificador.programar(app, datos) } catch (_: Exception) { } }
+        viewModelScope.launch(Dispatchers.Default) {
+            try { Planificador.programar(app, datos) } catch (_: Exception) { }
+            try { WidgetEirmena.actualizar(app, datos) } catch (_: Exception) { }
+        }
     }
 
     private fun cambiar(transformar: (Datos) -> Datos) {
@@ -131,9 +154,11 @@ class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
         cambiarAjustes {
             val vistas = if (id in it.curiosidades) it.curiosidades else it.curiosidades + id
             // Con la última carta se gana el trofeo (una sola vez).
-            val trofeo = it.trofeo ?: if (com.byfooglesframes.eirmena.datos.Curiosidades.completa(vistas)) LocalDate.now() else null
+            val trofeo = it.trofeo ?: if (Curiosidades.completa(vistas)) LocalDate.now() else null
+            // Con la última estrella se gana la Corona.
+            val corona = it.corona ?: if (trofeo != null && Curiosidades.estrellasCompletas(vistas)) LocalDate.now() else null
             // Se sortea ya la carta de la próxima visita (puede salir una repetida).
-            it.copy(curiosidades = vistas, trofeo = trofeo, proximaCarta = Curiosidades.sortear(id).id)
+            it.copy(curiosidades = vistas, trofeo = trofeo, corona = corona, proximaCarta = Curiosidades.sortear(id, trofeo != null, corona != null)?.id)
         }
     }
 
@@ -166,6 +191,107 @@ class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
         return r
     }
 
+    // ---- Turnos médicos ----
+
+    fun guardarTurno(t: Turno) = cambiar { d ->
+        d.copy(turnos = (d.turnos.filter { it.id != t.id } + t).sortedWith(compareBy({ it.fecha }, { it.hora })))
+    }
+
+    fun borrarTurno(id: String) = cambiar { d -> d.copy(turnos = d.turnos.filter { it.id != id }) }
+
+    // ---- Lista de compras ----
+
+    fun agregarCompra(texto: String) = cambiar { d ->
+        val t = texto.trim().take(60)
+        if (t.isEmpty() || d.compras.any { it.texto.equals(t, ignoreCase = true) }) d else d.copy(compras = d.compras + ItemCompra(t))
+    }
+
+    fun marcarCompra(texto: String, falta: Boolean) = cambiar { d ->
+        d.copy(compras = d.compras.map { if (it.texto == texto) it.copy(falta = falta) else it })
+    }
+
+    fun borrarCompra(texto: String) = cambiar { d -> d.copy(compras = d.compras.filter { it.texto != texto }) }
+
+    /** "Ya compré todo": deja todo como que lo tenés. */
+    fun comprasListas() = cambiar { d -> d.copy(compras = d.compras.map { it.copy(falta = false) }) }
+
+    // ---- Embarazo: contracciones y movimientos ----
+
+    /** Si hay una contracción en curso la termina; si no, empieza una nueva. */
+    fun tocarContraccion(ahora: LocalDateTime = LocalDateTime.now()) = cambiar { d ->
+        val ultima = d.contracciones.lastOrNull()
+        val lista = if (ultima != null && ultima.fin == null) d.contracciones.dropLast(1) + ultima.copy(fin = ahora)
+        else d.contracciones + Contraccion(ahora)
+        d.copy(contracciones = lista.takeLast(MAX_REGISTROS))
+    }
+
+    fun borrarContracciones() = cambiar { it.copy(contracciones = emptyList()) }
+
+    fun empezarMovimientos() = cambiar { d ->
+        val sinAbiertas = d.movimientos.filter { it.fin != null }
+        d.copy(movimientos = (sinAbiertas + SesionMovimientos(LocalDateTime.now())).takeLast(MAX_REGISTROS))
+    }
+
+    /** Suma un movimiento; al llegar a [Contadores.META_MOVIMIENTOS] la sesión se cierra sola. */
+    fun sumarMovimiento() = cambiar { d ->
+        val s = d.movimientos.lastOrNull()?.takeIf { it.fin == null } ?: return@cambiar d
+        val n = s.cantidad + 1
+        val nueva = s.copy(cantidad = n, fin = if (n >= Contadores.META_MOVIMIENTOS) LocalDateTime.now() else null)
+        d.copy(movimientos = d.movimientos.dropLast(1) + nueva)
+    }
+
+    fun terminarMovimientos() = cambiar { d ->
+        val s = d.movimientos.lastOrNull()?.takeIf { it.fin == null } ?: return@cambiar d
+        // Una sesión sin ningún movimiento no se guarda.
+        d.copy(movimientos = d.movimientos.dropLast(1) + if (s.cantidad > 0) listOf(s.copy(fin = LocalDateTime.now())) else emptyList())
+    }
+
+    fun borrarMovimientos() = cambiar { it.copy(movimientos = emptyList()) }
+
+    // ---- Respaldo automático ----
+
+    fun activarRespaldoAuto(carpeta: Uri, contrasena: CharArray) {
+        viewModelScope.launch {
+            _trabajando.value = true
+            try {
+                withContext(Dispatchers.IO) { respaldoAuto.activar(carpeta, contrasena) }
+                val ok = withContext(Dispatchers.IO) { respaldoAuto.respaldar(_datos.value, BuildConfig.VERSION_NAME) }
+                _mensaje.value = if (ok) "Respaldo automático activado. Ya se guardó el primero." else "No se pudo escribir en esa carpeta."
+            } catch (e: Exception) {
+                _mensaje.value = "No se pudo activar el respaldo automático."
+            } finally {
+                contrasena.fill(' ')
+                _estadoAuto.value = respaldoAuto.estado()
+                _trabajando.value = false
+            }
+        }
+    }
+
+    fun desactivarRespaldoAuto() {
+        respaldoAuto.desactivar()
+        _estadoAuto.value = respaldoAuto.estado()
+    }
+
+    fun respaldarAhora() {
+        viewModelScope.launch {
+            _trabajando.value = true
+            val ok = withContext(Dispatchers.IO) { respaldoAuto.respaldar(_datos.value, BuildConfig.VERSION_NAME) }
+            _estadoAuto.value = respaldoAuto.estado()
+            _trabajando.value = false
+            _mensaje.value = if (ok) "Respaldo guardado." else "No se pudo guardar. Revisá que la carpeta siga existiendo."
+        }
+    }
+
+    /** Una vez por semana, al abrir la app, se guarda un respaldo cifrado en la carpeta elegida. */
+    private fun respaldarSiToca() {
+        val datos = _datos.value
+        if (!respaldoAuto.toca() || datos.dias.isEmpty()) return
+        viewModelScope.launch(Dispatchers.IO) {
+            respaldoAuto.respaldar(datos, BuildConfig.VERSION_NAME)
+            _estadoAuto.value = respaldoAuto.estado()
+        }
+    }
+
     // ---- Bloqueo ----
 
     fun bloquear() { if (bloqueo.tienePin) _bloqueada.value = true }
@@ -185,6 +311,8 @@ class EirmenaViewModel(app: Application) : AndroidViewModel(app) {
     /** Olvidé el PIN: no hay recuperación posible, se borra todo para poder importar un respaldo. */
     fun borrarTodo() {
         almacen.borrarTodo()
+        respaldoAuto.desactivar()
+        _estadoAuto.value = respaldoAuto.estado()
         bloqueo.quitarPin()
         _datos.value = Datos()
         _bloqueada.value = false

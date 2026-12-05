@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material3.Icon
@@ -45,7 +46,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 @Composable
-fun PantallaCalendario(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit) {
+fun PantallaCalendario(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit, buscar: () -> Unit) {
     val datos by vm.datos.collectAsState()
     val hoy = LocalDate.now()
     var mesTexto by rememberSaveable { mutableStateOf(YearMonth.from(hoy).toString()) }
@@ -75,6 +76,9 @@ fun PantallaCalendario(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit) {
             )
             IconButton(onClick = { mesTexto = mes.plusMonths(1).toString() }) {
                 Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, "Mes siguiente")
+            }
+            IconButton(onClick = buscar) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.Search, "Buscar en tu historial")
             }
         }
 

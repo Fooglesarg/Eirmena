@@ -10,7 +10,7 @@ class CuriosidadesTest {
     @Test fun nuncaSaleLaMismaDosVecesSeguidas() {
         var anterior: String? = null
         repeat(500) {
-            val c = Curiosidades.sortear(anterior)
+            val c = Curiosidades.sortear(anterior)!!
             assertTrue(c.id != anterior)
             anterior = c.id
         }
@@ -23,7 +23,7 @@ class CuriosidadesTest {
         var anterior: String? = null
         var visitas = 0
         while (vistas.size < Curiosidades.todas.size) {
-            anterior = Curiosidades.sortear(anterior, azar).id
+            anterior = Curiosidades.sortear(anterior, azar = azar)!!.id
             vistas += anterior
             visitas++
         }

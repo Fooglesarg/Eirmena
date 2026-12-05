@@ -60,10 +60,11 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 const val NOMBRE_TROFEO = "Trofeo de Lyfjaberg"
+const val NOMBRE_CORONA = "Corona de doce estrellas"
 
 /** Pantalla del logro: trofeo animado, fecha y el dato curioso que se gana. */
 @Composable
-fun VentanaTrofeo(fecha: LocalDate, recienGanado: Boolean, alCerrar: () -> Unit) {
+fun VentanaTrofeo(fecha: LocalDate, recienGanado: Boolean, alCerrar: () -> Unit, esCorona: Boolean = false) {
     val aparicion = remember { Animatable(if (recienGanado) 0f else 1f) }
     LaunchedEffect(Unit) { aparicion.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = 120f)) }
 
@@ -82,15 +83,16 @@ fun VentanaTrofeo(fecha: LocalDate, recienGanado: Boolean, alCerrar: () -> Unit)
                     )
                     Box(Modifier.size(260.dp).scale(aparicion.value), contentAlignment = Alignment.Center) {
                         Rayos()
-                        DibujoTrofeo(Modifier.size(170.dp))
+                        if (esCorona) DibujoCorona(Modifier.size(180.dp)) else DibujoTrofeo(Modifier.size(170.dp))
                     }
-                    Text(NOMBRE_TROFEO, style = MaterialTheme.typography.headlineMedium, color = Colores.Crema, textAlign = TextAlign.Center)
+                    Text(if (esCorona) NOMBRE_CORONA else NOMBRE_TROFEO, style = MaterialTheme.typography.headlineMedium, color = Colores.Crema, textAlign = TextAlign.Center)
                     Text(
-                        "Descubriste las ${Curiosidades.todas.size} cartas de ¿Sabías que…? y subiste la colina de la curación de Eir.\n" +
-                            "Lo ganaste el ${Fechas.larga(fecha)}.",
+                        (if (esCorona) "Descubriste las ${Curiosidades.estrellas.size} estrellas: santos, sabias y astros que también hablan de ciclos.\n"
+                        else "Descubriste las ${Curiosidades.todas.size} cartas de ¿Sabías que…? y subiste la colina de la curación de Eir.\n") +
+                            "La ganaste el ${Fechas.larga(fecha)}.".let { if (esCorona) it else it.replace("La ganaste", "Lo ganaste") },
                         style = MaterialTheme.typography.bodyLarge, color = Colores.RosaClaro, textAlign = TextAlign.Center,
                     )
-                    DatoDelTrofeo()
+                    DatoDelTrofeo(esCorona)
                     Button(onClick = alCerrar, modifier = Modifier.fillMaxWidth().height(52.dp)) { Text("Guardar en mi colección") }
                 }
             }
@@ -99,14 +101,14 @@ fun VentanaTrofeo(fecha: LocalDate, recienGanado: Boolean, alCerrar: () -> Unit)
 }
 
 @Composable
-private fun DatoDelTrofeo() {
-    val d = Curiosidades.datoDelTrofeo
+private fun DatoDelTrofeo(esCorona: Boolean) {
+    val d = if (esCorona) Curiosidades.datoDeLaCorona else Curiosidades.datoDelTrofeo
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Colores.Tarjeta).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Text(
-            "DATO DEL TROFEO",
+            if (esCorona) "DATO DE LA CORONA" else "DATO DEL TROFEO",
             Modifier.clip(RoundedCornerShape(50)).background(Colores.OroClaro).padding(horizontal = 12.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = Colores.Vino,
         )
@@ -121,7 +123,7 @@ private fun DatoDelTrofeo() {
 
 /** Fila del trofeo al principio de la colección: bloqueado o ganado. */
 @Composable
-fun FilaTrofeo(fecha: LocalDate?, faltan: Int, alTocar: () -> Unit) {
+fun FilaTrofeo(fecha: LocalDate?, faltan: Int, alTocar: () -> Unit, esCorona: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(if (fecha != null) Colores.Vino else Colores.CremaOscura)
@@ -131,14 +133,15 @@ fun FilaTrofeo(fecha: LocalDate?, faltan: Int, alTocar: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-            if (fecha != null) DibujoTrofeo(Modifier.size(44.dp))
+            if (fecha != null && esCorona) DibujoCorona(Modifier.size(46.dp))
+            else if (fecha != null) DibujoTrofeo(Modifier.size(44.dp))
             else Icon(Icons.Outlined.Lock, null, tint = Colores.TextoSuave)
         }
         Column(Modifier.weight(1f)) {
-            Text(NOMBRE_TROFEO, style = MaterialTheme.typography.titleMedium, color = if (fecha != null) Colores.OroClaro else Colores.TextoSuave)
+            Text(if (esCorona) NOMBRE_CORONA else NOMBRE_TROFEO, style = MaterialTheme.typography.titleMedium, color = if (fecha != null) Colores.OroClaro else Colores.TextoSuave)
             Text(
-                if (fecha != null) "Ganado el ${Fechas.larga(fecha)} · tocá para verlo"
-                else "Descubrí todas las cartas para ganarlo (faltan $faltan).",
+                if (fecha != null) "${if (esCorona) "Ganada" else "Ganado"} el ${Fechas.larga(fecha)} · tocá para verl${if (esCorona) "a" else "o"}"
+                else "Descubrí todas las cartas para ganarl${if (esCorona) "a" else "o"} (faltan $faltan).",
                 style = MaterialTheme.typography.bodySmall,
                 color = if (fecha != null) Colores.RosaClaro else Colores.TextoSuave,
             )
@@ -183,6 +186,37 @@ fun DibujoTrofeo(modifier: Modifier = Modifier) {
         drawCircle(Colores.Crema, r, centro)
         drawCircle(Colores.Oro, r * 0.85f, centro + Offset(r * 0.45f, -r * 0.1f))
     }
+}
+
+/** Doce estrellas doradas en círculo sobre una luna creciente (Apocalipsis 12). */
+@Composable
+fun DibujoCorona(modifier: Modifier = Modifier) {
+    Canvas(modifier) {
+        val c = center
+        val radio = size.minDimension * 0.38f
+        val punta = size.minDimension * 0.075f
+        for (i in 0 until 12) {
+            val a = (i * 30.0 - 90.0) * PI / 180
+            estrella(Offset(c.x + radio * cos(a).toFloat(), c.y + radio * sin(a).toFloat()), punta, if (i % 2 == 0) Colores.OroClaro else Colores.Oro)
+        }
+        // Luna creciente en el centro.
+        val r = size.minDimension * 0.17f
+        drawCircle(Colores.OroClaro, r, c)
+        drawCircle(Colores.Vino, r * 0.86f, c + Offset(r * 0.42f, -r * 0.12f))
+    }
+}
+
+private fun DrawScope.estrella(centro: Offset, r: Float, color: Color) {
+    val p = Path()
+    for (i in 0 until 10) {
+        val radio = if (i % 2 == 0) r else r * 0.45f
+        val a = (i * 36.0 - 90.0) * PI / 180
+        val x = centro.x + radio * cos(a).toFloat()
+        val y = centro.y + radio * sin(a).toFloat()
+        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
+    }
+    p.close()
+    drawPath(p, color)
 }
 
 @Composable

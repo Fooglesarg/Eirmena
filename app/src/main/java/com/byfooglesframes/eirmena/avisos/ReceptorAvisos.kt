@@ -17,7 +17,13 @@ class ReceptorAvisos : BroadcastReceiver() {
                 val datos = almacen.cargar()
                 when (intent.action) {
                     // Al prender el teléfono también se muestran los avisos que se perdieron mientras estaba apagado.
-                    SONAR, Intent.ACTION_BOOT_COMPLETED -> Planificador.sonar(app, datos)
+                    SONAR, Intent.ACTION_BOOT_COMPLETED -> {
+                        Planificador.sonar(app, datos)
+                        // De paso, el respaldo semanal y el widget (por si la app no se abrió en días).
+                        val auto = com.byfooglesframes.eirmena.datos.RespaldoAuto(app)
+                        if (auto.toca() && datos.dias.isNotEmpty()) auto.respaldar(datos, com.byfooglesframes.eirmena.BuildConfig.VERSION_NAME)
+                        com.byfooglesframes.eirmena.widget.WidgetEirmena.actualizar(app, datos)
+                    }
                     TOMADA -> {
                         val hoy = LocalDate.now()
                         val nuevos = datos.conDia(datos.dia(hoy).copy(pastillaTomada = true))
@@ -25,8 +31,12 @@ class ReceptorAvisos : BroadcastReceiver() {
                         Almacen.avisarCambio()
                         Planificador.quitarNotificacion(app, TipoAviso.PASTILLA)
                         Planificador.programar(app, nuevos)
+                        com.byfooglesframes.eirmena.widget.WidgetEirmena.actualizar(app, nuevos)
                     }
-                    else -> Planificador.programar(app, datos) // cambio de hora o actualización de la app
+                    else -> { // cambio de hora o actualización de la app
+                        Planificador.programar(app, datos)
+                        com.byfooglesframes.eirmena.widget.WidgetEirmena.actualizar(app, datos)
+                    }
                 }
             } catch (_: Exception) {
                 // Sin datos legibles no hay nada que avisar.

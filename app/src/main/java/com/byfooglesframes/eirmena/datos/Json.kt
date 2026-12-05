@@ -3,6 +3,7 @@ package com.byfooglesframes.eirmena.datos
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /**
@@ -29,6 +30,8 @@ object Json {
                 .put("curiosidades", JSONArray(a.curiosidades))
                 .putOpt("proximaCarta", a.proximaCarta)
                 .putOpt("trofeo", a.trofeo?.toString())
+                .putOpt("corona", a.corona?.toString())
+                .put("widgetDiscreto", a.widgetDiscreto)
                 .put("etapa", a.etapa.name)
                 .putOpt("embarazo", a.embarazo?.let { e ->
                     JSONObject().put("fum", e.fum.toString()).putOpt("fin", e.fin?.toString()).putOpt("resultado", e.resultado?.name)
@@ -47,7 +50,10 @@ object Json {
                     .put("anticonceptivo", av.anticonceptivo)
                     .put("registroDiario", av.registroDiario)
                     .put("horaRegistro", av.horaRegistro.toString())
-                    .put("discretos", av.discretos)))
+                    .put("discretos", av.discretos)
+                    .put("turnos", av.turnos)
+                    .put("compras", av.compras)
+                    .put("diasCompras", av.diasCompras)))
         val dias = JSONArray()
         datos.dias.values.sortedBy { it.fecha }.forEach { d ->
             val o = JSONObject().put("fecha", d.fecha.toString())
@@ -65,9 +71,30 @@ object Json {
             d.moco?.let { o.put("moco", it.name) }
             d.testOvulacion?.let { o.put("testOvulacion", it.name) }
             d.testEmbarazo?.let { o.put("testEmbarazo", it.name) }
+            d.dolor?.let { o.put("dolor", it) }
+            if (d.zonasDolor.isNotEmpty()) o.put("zonasDolor", JSONArray(d.zonasDolor.map { it.name }))
+            if (d.medicamentos.isNotEmpty()) o.put("medicamentos", JSONArray(d.medicamentos.map { it.name }))
+            d.peso?.let { o.put("peso", it) }
+            d.presionAlta?.let { o.put("presionAlta", it) }
+            d.presionBaja?.let { o.put("presionBaja", it) }
+            d.horasSueno?.let { o.put("horasSueno", it) }
+            d.sofocos?.let { o.put("sofocos", it) }
             dias.put(o)
         }
         raiz.put("dias", dias)
+        if (datos.turnos.isNotEmpty()) raiz.put("turnos", JSONArray(datos.turnos.map { t ->
+            JSONObject().put("id", t.id).put("fecha", t.fecha.toString()).putOpt("hora", t.hora?.toString())
+                .put("tipo", t.tipo.name).put("nota", t.nota).put("hecho", t.hecho)
+        }))
+        if (datos.contracciones.isNotEmpty()) raiz.put("contracciones", JSONArray(datos.contracciones.map { c ->
+            JSONObject().put("inicio", c.inicio.toString()).putOpt("fin", c.fin?.toString())
+        }))
+        if (datos.movimientos.isNotEmpty()) raiz.put("movimientos", JSONArray(datos.movimientos.map { m ->
+            JSONObject().put("inicio", m.inicio.toString()).put("cantidad", m.cantidad).putOpt("fin", m.fin?.toString())
+        }))
+        if (datos.compras.isNotEmpty()) raiz.put("compras", JSONArray(datos.compras.map { c ->
+            JSONObject().put("texto", c.texto).put("falta", c.falta)
+        }))
         return raiz.toString(2)
     }
 
@@ -90,6 +117,8 @@ object Json {
             curiosidades = textos(aj.optJSONArray("curiosidades")),
             proximaCarta = aj.optString("proximaCarta").takeIf { it.isNotEmpty() },
             trofeo = fecha(aj.optString("trofeo")),
+            corona = fecha(aj.optString("corona")),
+            widgetDiscreto = aj.optBoolean("widgetDiscreto", base.widgetDiscreto),
             etapa = enumDe(aj.optString("etapa"), EtapaVida.CICLO),
             embarazo = aj.optJSONObject("embarazo")?.let { e ->
                 fecha(e.optString("fum"))?.let { fum ->
@@ -114,6 +143,9 @@ object Json {
                 registroDiario = av.optBoolean("registroDiario", base.avisos.registroDiario),
                 horaRegistro = hora(av.optString("horaRegistro")) ?: base.avisos.horaRegistro,
                 discretos = av.optBoolean("discretos", base.avisos.discretos),
+                turnos = av.optBoolean("turnos", base.avisos.turnos),
+                compras = av.optBoolean("compras", base.avisos.compras),
+                diasCompras = av.optInt("diasCompras", base.avisos.diasCompras).coerceIn(1, 7),
             ),
         )
         val dias = mutableMapOf<LocalDate, RegistroDia>()
@@ -137,11 +169,44 @@ object Json {
                 moco = enumONull<Moco>(o.optString("moco")),
                 testOvulacion = enumONull<Test>(o.optString("testOvulacion")),
                 testEmbarazo = enumONull<Test>(o.optString("testEmbarazo")),
+                dolor = o.optInt("dolor", -1).takeIf { it in 0..10 },
+                zonasDolor = conjunto<ZonaDolor>(o.optJSONArray("zonasDolor")),
+                medicamentos = conjunto<Medicamento>(o.optJSONArray("medicamentos")),
+                peso = o.optDouble("peso").takeIf { !it.isNaN() && it in 20.0..300.0 },
+                presionAlta = o.optInt("presionAlta", -1).takeIf { it in 50..260 },
+                presionBaja = o.optInt("presionBaja", -1).takeIf { it in 30..180 },
+                horasSueno = o.optDouble("horasSueno").takeIf { !it.isNaN() && it in 0.0..24.0 },
+                sofocos = o.optInt("sofocos", -1).takeIf { it in 0..99 },
             )
             if (!registro.vacio) dias[f] = registro
         }
-        return Datos(ajustes, dias)
+        val turnos = objetos(raiz.optJSONArray("turnos")).mapNotNull { o ->
+            val f = fecha(o.optString("fecha")) ?: return@mapNotNull null
+            Turno(
+                id = o.optString("id").ifEmpty { "t-$f-${o.optString("tipo")}" },
+                fecha = f,
+                hora = hora(o.optString("hora")),
+                tipo = enumDe(o.optString("tipo"), TipoTurno.OTRO),
+                nota = o.optString("nota", ""),
+                hecho = o.optBoolean("hecho", false),
+            )
+        }.sortedBy { it.fecha }
+        val contracciones = objetos(raiz.optJSONArray("contracciones")).mapNotNull { o ->
+            momento(o.optString("inicio"))?.let { Contraccion(it, momento(o.optString("fin"))) }
+        }
+        val movimientos = objetos(raiz.optJSONArray("movimientos")).mapNotNull { o ->
+            momento(o.optString("inicio"))?.let { SesionMovimientos(it, o.optInt("cantidad", 0).coerceAtLeast(0), momento(o.optString("fin"))) }
+        }
+        val compras = objetos(raiz.optJSONArray("compras")).mapNotNull { o ->
+            o.optString("texto").trim().takeIf { it.isNotEmpty() }?.let { ItemCompra(it, o.optBoolean("falta", true)) }
+        }
+        return Datos(ajustes, dias, turnos, contracciones, movimientos, compras)
     }
+
+    private fun objetos(l: JSONArray?): List<JSONObject> =
+        if (l == null) emptyList() else (0 until l.length()).mapNotNull { l.optJSONObject(it) }
+
+    private fun momento(s: String): LocalDateTime? = try { if (s.isEmpty()) null else LocalDateTime.parse(s) } catch (e: Exception) { null }
 
     private fun textos(l: JSONArray?): List<String> =
         if (l == null) emptyList() else (0 until l.length()).mapNotNull { l.optString(it).takeIf(String::isNotEmpty) }

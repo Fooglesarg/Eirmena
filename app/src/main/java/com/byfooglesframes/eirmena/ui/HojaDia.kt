@@ -51,6 +51,8 @@ import com.byfooglesframes.eirmena.datos.Metodos
 import com.byfooglesframes.eirmena.datos.Nivel
 import com.byfooglesframes.eirmena.datos.Relacion
 import com.byfooglesframes.eirmena.datos.Sintoma
+import com.byfooglesframes.eirmena.datos.ZonaDolor
+import com.byfooglesframes.eirmena.datos.Medicamento
 import java.time.LocalDate
 
 /** Hoja para anotar todo lo de un día: sangrado, síntomas, ánimo, energía, sueño, deseo y relaciones. */
@@ -75,6 +77,22 @@ fun HojaDia(vm: EirmenaViewModel, fecha: LocalDate, alCerrar: () -> Unit) {
     var textoTemp by remember(fecha) { mutableStateOf(r.temperatura?.let { "%.2f".format(it).replace('.', ',') } ?: "") }
     val tempValida = textoTemp.isBlank() || textoTemp.replace(',', '.').toDoubleOrNull()?.let { it in 35.0..38.5 } == true
     var ofrecerEmbarazo by remember(fecha) { mutableStateOf(false) }
+    val peri = etapa == EtapaVida.PERIMENOPAUSIA
+    var verCuerpo by remember(fecha) {
+        mutableStateOf(peri || etapa == EtapaVida.EMBARAZO || r.peso != null || r.presionAlta != null || r.horasSueno != null || r.sofocos != null)
+    }
+    var textoPeso by remember(fecha) { mutableStateOf(r.peso?.let { decimal(it) } ?: "") }
+    var textoAlta by remember(fecha) { mutableStateOf(r.presionAlta?.toString() ?: "") }
+    var textoBaja by remember(fecha) { mutableStateOf(r.presionBaja?.toString() ?: "") }
+    var textoSueno by remember(fecha) { mutableStateOf(r.horasSueno?.let { decimal(it) } ?: "") }
+    val peso = leerDecimal(textoPeso)
+    val horas = leerDecimal(textoSueno)
+    val alta = textoAlta.toIntOrNull()
+    val baja = textoBaja.toIntOrNull()
+    val pesoValido = textoPeso.isBlank() || peso?.let { it in 20.0..300.0 } == true
+    val suenoValido = textoSueno.isBlank() || horas?.let { it in 0.0..24.0 } == true
+    val presionValida = (textoAlta.isBlank() && textoBaja.isBlank()) ||
+        (alta != null && baja != null && alta in 50..260 && baja in 30..180 && alta > baja)
 
     ModalBottomSheet(
         onDismissRequest = alCerrar,
@@ -105,6 +123,19 @@ fun HojaDia(vm: EirmenaViewModel, fecha: LocalDate, alCerrar: () -> Unit) {
             Titulo("Síntomas")
             val sintomas = Sintoma.entries.filter { !it.soloPerimenopausia || etapa == EtapaVida.PERIMENOPAUSIA || it in r.sintomas }
             Multiple(sintomas, r.sintomas, { it.nombre }) { r = r.copy(sintomas = it) }
+
+            Separador()
+            Titulo("Dolor")
+            Text("Del 0 (nada) al 10 (el peor que te imagines)", style = MaterialTheme.typography.bodySmall, color = Colores.TextoSuave)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                (0..10).forEach { n -> Opcion("$n", r.dolor == n) { r = r.copy(dolor = if (r.dolor == n) null else n) } }
+            }
+            if ((r.dolor ?: 0) > 0 || r.zonasDolor.isNotEmpty() || r.medicamentos.isNotEmpty()) {
+                Text("¿Dónde?", style = MaterialTheme.typography.bodyMedium, color = Colores.TextoSuave)
+                Multiple(ZonaDolor.entries, r.zonasDolor, { it.nombre }) { r = r.copy(zonasDolor = it) }
+                Text("¿Tomaste algo?", style = MaterialTheme.typography.bodyMedium, color = Colores.TextoSuave)
+                Multiple(Medicamento.entries, r.medicamentos, { it.nombre }) { r = r.copy(medicamentos = it) }
+            }
 
             Separador()
             Titulo("Ánimo")
@@ -159,9 +190,40 @@ fun HojaDia(vm: EirmenaViewModel, fecha: LocalDate, alCerrar: () -> Unit) {
             }
 
             Separador()
+            Row(Modifier.fillMaxWidth().clickable { verCuerpo = !verCuerpo }, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (peri) "Sofocos, sueño y cuerpo" else "Cuerpo y sueño", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                Text(if (verCuerpo) "▴" else "▾", style = MaterialTheme.typography.titleMedium, color = Colores.TextoSuave)
+            }
+            if (verCuerpo) {
+                if (peri || r.sofocos != null) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sofocos hoy", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        TextButton(onClick = { r = r.copy(sofocos = ((r.sofocos ?: 0) - 1).takeIf { it >= 0 }) }, enabled = r.sofocos != null) { Text("−") }
+                        Text("${r.sofocos ?: "–"}", style = MaterialTheme.typography.titleMedium, color = Colores.Vino)
+                        TextButton(onClick = { r = r.copy(sofocos = ((r.sofocos ?: 0) + 1).coerceAtMost(99)) }) { Text("+") }
+                    }
+                }
+                CampoNumero(textoSueno, { textoSueno = filtrarDecimal(it) }, "Horas de sueño", "7,5", suenoValido, "Entre 0 y 24.")
+                CampoNumero(textoPeso, { textoPeso = filtrarDecimal(it) }, "Peso (kg)", "62,5", pesoValido, "Revisá el número.")
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    CampoNumero(textoAlta, { textoAlta = it.filter(Char::isDigit).take(3) }, "Presión máxima", "120", presionValida, null, Modifier.weight(1f), decimal = false)
+                    CampoNumero(textoBaja, { textoBaja = it.filter(Char::isDigit).take(3) }, "Mínima", "80", presionValida, null, Modifier.weight(1f), decimal = false)
+                }
+                if (!presionValida) {
+                    Text("Completá las dos: la máxima (por ejemplo 120) y la mínima (por ejemplo 80).", style = MaterialTheme.typography.bodySmall, color = Colores.TerracotaOscura)
+                } else if (alta != null && baja != null && (alta >= 140 || baja >= 90)) {
+                    Text(
+                        if (etapa == EtapaVida.EMBARAZO) "140/90 o más en el embarazo: consultá hoy mismo, aunque te sientas bien."
+                        else "Es una presión alta. Si se repite en otras mediciones, consultalo.",
+                        style = MaterialTheme.typography.bodySmall, color = Colores.TerracotaOscura,
+                    )
+                }
+            }
+
+            Separador()
             OutlinedTextField(
                 value = r.nota,
-                onValueChange = { r = r.copy(nota = it.take(500)) },
+                onValueChange = { r = r.copy(nota = it.take(2000)) },
                 label = { Text("Nota (opcional)") },
                 modifier = Modifier.fillMaxWidth(),
                 minLines = 2,
@@ -169,11 +231,18 @@ fun HojaDia(vm: EirmenaViewModel, fecha: LocalDate, alCerrar: () -> Unit) {
             )
 
             Button(
-                enabled = tempValida,
+                enabled = tempValida && pesoValido && suenoValido && presionValida,
                 onClick = {
                     if (esInicio && completar && completables > 1) vm.empezoPeriodo(fecha)
                     val temp = textoTemp.replace(',', '.').toDoubleOrNull()
-                    vm.guardarDia(r.copy(nota = r.nota.trim(), temperatura = temp))
+                    vm.guardarDia(
+                        r.copy(
+                            nota = r.nota.trim(), temperatura = temp, peso = peso, horasSueno = horas,
+                            presionAlta = alta.takeIf { baja != null }, presionBaja = baja.takeIf { alta != null },
+                            // Sin dolor no tiene sentido guardar zonas (los remedios sí, por si se tomaron igual).
+                            zonasDolor = if (r.dolor == 0) emptySet() else r.zonasDolor,
+                        )
+                    )
                     // Un test positivo nuevo: se ofrece (sin insistir) pasar al modo embarazo.
                     val nuevoPositivo = r.testEmbarazo == Test.POSITIVO && datos.dia(fecha).testEmbarazo != Test.POSITIVO
                     if (nuevoPositivo && etapa != EtapaVida.EMBARAZO) ofrecerEmbarazo = true else alCerrar()
@@ -210,6 +279,35 @@ private fun DialogoTestPositivo(alActivar: () -> Unit, alCerrar: () -> Unit) {
         confirmButton = { TextButton(onClick = alActivar) { Text("Activar modo embarazo") } },
         dismissButton = { TextButton(onClick = alCerrar) { Text("Ahora no") } },
         containerColor = Colores.Tarjeta,
+    )
+}
+
+private fun decimal(v: Double): String = (if (v % 1.0 == 0.0) "${v.toInt()}" else "$v").replace('.', ',')
+private fun leerDecimal(t: String): Double? = t.replace(',', '.').toDoubleOrNull()
+private fun filtrarDecimal(t: String): String = t.filter { c -> c.isDigit() || c == ',' || c == '.' }.take(5)
+
+@Composable
+private fun CampoNumero(
+    valor: String,
+    alCambiar: (String) -> Unit,
+    etiqueta: String,
+    ejemplo: String,
+    valido: Boolean,
+    error: String?,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    decimal: Boolean = true,
+) {
+    OutlinedTextField(
+        value = valor,
+        onValueChange = alCambiar,
+        label = { Text(etiqueta) },
+        placeholder = { Text(ejemplo) },
+        isError = !valido,
+        supportingText = if (!valido && error != null) ({ Text(error) }) else null,
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
+        modifier = modifier,
+        shape = RoundedCornerShape(16.dp),
     )
 }
 

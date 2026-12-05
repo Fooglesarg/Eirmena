@@ -53,7 +53,10 @@ enum class Seccion(val titulo: String, val icono: ImageVector) {
     AJUSTES("Ajustes", Icons.Outlined.Settings),
 }
 
-enum class Sub { SABIAS, ACERCA, ANTICONCEPTIVO, AVISOS, HORMONAS, RETRASO, SENALES, ARTICULO, ETAPA, EMBARAZO, FERTILIDAD, ESTADISTICAS, INFORME, BIENESTAR }
+enum class Sub {
+    SABIAS, ACERCA, ANTICONCEPTIVO, AVISOS, HORMONAS, RETRASO, SENALES, ARTICULO, ETAPA, EMBARAZO, FERTILIDAD, ESTADISTICAS, INFORME, BIENESTAR,
+    BUSCAR, TURNOS, COMPRAS, CUERPO, CONTRACCIONES, MOVIMIENTOS, RESPALDO_AUTO,
+}
 
 /** En Android 13 o más, la primera vez que se entra se pide permiso para notificar. */
 @Composable
@@ -130,10 +133,17 @@ private fun Principal(vm: EirmenaViewModel, huellaDisponible: Boolean, pedirHuel
             Sub.SENALES -> PantallaSenales(vm, alVolver = ::volver, abrirArticulo = ::abrirArticulo)
             Sub.ARTICULO -> PantallaArticulo(arriba.substringAfter(':'), alVolver = ::volver)
             Sub.ETAPA -> PantallaEtapa(vm, alVolver = ::volver)
-            Sub.EMBARAZO -> PantallaEmbarazo(vm, alVolver = ::volver, abrirArticulo = ::abrirArticulo)
+            Sub.EMBARAZO -> PantallaEmbarazo(vm, alVolver = ::volver, abrirArticulo = ::abrirArticulo, abrir = ::abrir)
             Sub.ESTADISTICAS -> PantallaEstadisticas(vm, alVolver = ::volver, abrirInforme = { abrir(Sub.INFORME) })
             Sub.INFORME -> PantallaInforme(vm, alVolver = ::volver)
             Sub.BIENESTAR -> PantallaBienestar(vm, alVolver = ::volver)
+            Sub.BUSCAR -> PantallaBuscar(vm, alVolver = ::volver, abrirDia = { diaAbierto = it })
+            Sub.TURNOS -> PantallaTurnos(vm, alVolver = ::volver, abrirAvisos = { abrir(Sub.AVISOS) })
+            Sub.COMPRAS -> PantallaCompras(vm, alVolver = ::volver, abrirAvisos = { abrir(Sub.AVISOS) })
+            Sub.CUERPO -> PantallaCuerpo(vm, alVolver = ::volver, abrirDia = { diaAbierto = it })
+            Sub.CONTRACCIONES -> PantallaContracciones(vm, alVolver = ::volver, abrirArticulo = ::abrirArticulo)
+            Sub.MOVIMIENTOS -> PantallaMovimientos(vm, alVolver = ::volver, abrirArticulo = ::abrirArticulo)
+            Sub.RESPALDO_AUTO -> PantallaRespaldoAuto(vm, alVolver = ::volver)
             Sub.FERTILIDAD -> PantallaFertilidad(vm, alVolver = ::volver, abrirDia = { diaAbierto = it }, abrirArticulo = ::abrirArticulo)
         }
         diaAbierto?.let { fecha -> HojaDia(vm, fecha, alCerrar = { diaAbierto = null }) }
@@ -171,7 +181,7 @@ private fun Principal(vm: EirmenaViewModel, huellaDisponible: Boolean, pedirHuel
         ) { s ->
             when (s) {
                 Seccion.HOY -> PantallaHoy(vm, abrirDia = { diaAbierto = it }, abrir = ::abrir, abrirArticulo = ::abrirArticulo)
-                Seccion.CALENDARIO -> PantallaCalendario(vm, abrirDia = { diaAbierto = it })
+                Seccion.CALENDARIO -> PantallaCalendario(vm, abrirDia = { diaAbierto = it }, buscar = { abrir(Sub.BUSCAR) })
                 Seccion.CICLOS -> PantallaCiclos(vm, abrir = ::abrir)
                 Seccion.APRENDER -> PantallaAprender(vm, abrir = ::abrirTexto)
                 Seccion.AJUSTES -> PantallaAjustes(vm, huellaDisponible, pedirHuella, abrir = ::abrir)

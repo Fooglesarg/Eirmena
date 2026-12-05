@@ -52,7 +52,7 @@ fun TarjetaEmbarazo(e: Embarazo, hoy: LocalDate, alVerMas: () -> Unit) {
 }
 
 @Composable
-fun PantallaEmbarazo(vm: EirmenaViewModel, alVolver: () -> Unit, abrirArticulo: (String) -> Unit) {
+fun PantallaEmbarazo(vm: EirmenaViewModel, alVolver: () -> Unit, abrirArticulo: (String) -> Unit, abrir: (Sub) -> Unit) {
     val datos by vm.datos.collectAsState()
     val e = datos.ajustes.embarazo ?: return alVolver()
     val hoy = LocalDate.now()
@@ -64,6 +64,11 @@ fun PantallaEmbarazo(vm: EirmenaViewModel, alVolver: () -> Unit, abrirArticulo: 
             modifier = Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Colores.TerracotaOscura),
         ) { Text("Señales de alarma") }
+        androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+            OutlinedButton(onClick = { abrir(Sub.MOVIMIENTOS) }, modifier = Modifier.weight(1f)) { Text("Movimientos") }
+            OutlinedButton(onClick = { abrir(Sub.CONTRACCIONES) }, modifier = Modifier.weight(1f)) { Text("Contracciones") }
+        }
+        OutlinedButton(onClick = { abrir(Sub.TURNOS) }, modifier = Modifier.fillMaxWidth()) { Text("Mis turnos y controles") }
 
         val ahora = Gestacion.controlesDe(actual)
         Text("Controles y vacunas", style = MaterialTheme.typography.titleLarge, color = Colores.Vino)

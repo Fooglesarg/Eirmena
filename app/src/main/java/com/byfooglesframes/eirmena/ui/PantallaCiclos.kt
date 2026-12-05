@@ -50,12 +50,16 @@ fun PantallaCiclos(vm: EirmenaViewModel, abrir: (Sub) -> Unit) {
     ) {
         item { Text("Tus ciclos", style = MaterialTheme.typography.headlineMedium, color = Colores.Vino) }
         item { Resumen(p) }
-        item {
+        item { androidx.compose.foundation.layout.Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.Button(onClick = { abrir(Sub.ESTADISTICAS) }, modifier = Modifier.weight(1f)) { Text("Estadísticas") }
                 androidx.compose.material3.OutlinedButton(onClick = { abrir(Sub.INFORME) }, modifier = Modifier.weight(1f)) { Text("Informe") }
             }
-        }
+            androidx.compose.foundation.layout.Row(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { abrir(Sub.CUERPO) }, modifier = Modifier.weight(1f)) { Text("Cuerpo y sueño") }
+                androidx.compose.material3.OutlinedButton(onClick = { abrir(Sub.BUSCAR) }, modifier = Modifier.weight(1f)) { Text("Buscar") }
+            }
+        } }
         item { ComoCalculo(p) }
         if (lista.isEmpty()) {
             item {

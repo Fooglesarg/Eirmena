@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 
-enum class TipoAviso { PERIODO, FERTIL, REGISTRO, PASTILLA, METODO, EMBARAZO }
+enum class TipoAviso { PERIODO, FERTIL, REGISTRO, PASTILLA, METODO, EMBARAZO, TURNO, COMPRAS }
 
 data class Evento(val momento: LocalDateTime, val tipo: TipoAviso, val titulo: String, val texto: String)
 
@@ -20,6 +20,9 @@ data class Evento(val momento: LocalDateTime, val tipo: TipoAviso, val titulo: S
  */
 object Avisos {
     private val MANANA = LocalTime.of(9, 0)
+    private val TARDE = LocalTime.of(19, 0)
+
+    private fun nota(n: String): String = if (n.isBlank()) "" else " " + n.trim().take(80)
 
     /** Eventos con momento en (desde, hasta]. */
     fun eventos(datos: Datos, desde: LocalDateTime, hasta: LocalDateTime): List<Evento> {
@@ -61,6 +64,30 @@ object Avisos {
                 if (inicio.minusDays(Ciclos.FASE_LUTEA + 5L) == f) {
                     en(MANANA, TipoAviso.FERTIL, "Empieza tu ventana fértil estimada",
                         "Es una estimación: no la uses como método anticonceptivo.")
+                }
+            }
+
+            if (av.compras && proximo != null && proximo > hoy && datos.compras.any { it.falta }) {
+                var inicio: LocalDate = proximo
+                while (inicio.minusDays(av.diasCompras.toLong()) < f) inicio = inicio.plusDays(p.duracionCiclo.toLong())
+                if (inicio.minusDays(av.diasCompras.toLong()) == f) {
+                    val faltan = datos.compras.filter { it.falta }
+                    en(TARDE, TipoAviso.COMPRAS, "Antes de tu período",
+                        "Te falta: " + faltan.take(4).joinToString { it.texto.lowercase() } + if (faltan.size > 4) " y más." else ".")
+                }
+            }
+
+            if (av.turnos) {
+                datos.turnos.filter { !it.hecho }.forEach { t ->
+                    val cuando = t.hora?.let { " a las %02d:%02d".format(it.hour, it.minute) } ?: ""
+                    if (t.fecha.minusDays(1) == f) {
+                        en(TARDE, TipoAviso.TURNO, "Mañana: ${t.titulo.lowercase()}", "Tenés turno mañana$cuando." + nota(t.nota))
+                    }
+                    if (t.fecha == f) {
+                        // El mismo día: 2 horas antes si hay hora (no antes de las 7), si no a la mañana.
+                        val hora = t.hora?.minusHours(2)?.takeIf { it >= LocalTime.of(7, 0) && it < t.hora } ?: LocalTime.of(8, 0)
+                        en(hora, TipoAviso.TURNO, "Hoy: ${t.titulo.lowercase()}", "Tenés turno hoy$cuando." + nota(t.nota))
+                    }
                 }
             }
 

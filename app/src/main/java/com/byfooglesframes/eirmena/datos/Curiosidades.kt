@@ -214,11 +214,166 @@ object Curiosidades {
         conexion = "Subiste toda la colina de Lyfjaberg: ahora conocés a las diosas que cuidaron los ciclos, los partos y la salud en todo el mundo.",
     )
 
+    /**
+     * Segunda colección, "Corona de doce estrellas": cristianismo y cosmos. Se abre al ganar el Trofeo de
+     * Lyfjaberg y tiene doce cartas, como las estrellas de la mujer del Apocalipsis.
+     */
+    val estrellas = listOf(
+        Curiosidad(
+            id = "mujer-apocalipsis",
+            cultura = "Biblia",
+            pista = "…en la Biblia hay una mujer vestida de sol que está por dar a luz?",
+            titulo = "Vestida de sol, con la luna a sus pies",
+            texto = "El capítulo 12 del Apocalipsis describe \"una gran señal en el cielo\": una mujer vestida del sol, con la " +
+                "luna bajo sus pies y una corona de doce estrellas sobre la cabeza. Está embarazada y grita con los dolores " +
+                "del parto. Esa imagen inspiró siglos de pinturas de la Virgen sobre una luna creciente.",
+            conexion = "De ella sale el nombre de esta colección y de su premio: la Corona de doce estrellas.",
+        ),
+        Curiosidad(
+            id = "hildegarda",
+            cultura = "Edad Media cristiana",
+            pista = "…una monja del siglo XII escribió sobre la menstruación?",
+            titulo = "Hildegarda de Bingen",
+            texto = "Hildegarda fue una abadesa benedictina alemana (1098–1179): compuso música, escribió sobre plantas, " +
+                "piedras y cuerpos, y en su libro Causas y remedios habló sin vergüenza de la menstruación, la concepción y " +
+                "el dolor, con recetas para aliviarlo. En 2012 la nombraron doctora de la Iglesia.",
+            conexion = "Hace casi 900 años ya había quien anotaba cómo se sentía el cuerpo en cada momento del ciclo.",
+        ),
+        Curiosidad(
+            id = "trota",
+            cultura = "Edad Media",
+            pista = "…uno de los libros de medicina más leídos de la Edad Media llevaba nombre de mujer?",
+            titulo = "Trota de Salerno",
+            texto = "En Salerno, al sur de Italia, funcionaba en el siglo XII una de las primeras escuelas de medicina de " +
+                "Europa. Allí trabajó Trota, una médica que trataba a mujeres. Con su nombre circularon por siglos unos textos " +
+                "conocidos como la Trotula, sobre el ciclo, el embarazo, el parto y el cuidado de la piel.",
+            conexion = "Una de las primeras en escribir medicina pensada para el cuerpo de las mujeres.",
+        ),
+        Curiosidad(
+            id = "ramon-nonato",
+            cultura = "Santoral",
+            pista = "…hay un santo cuyo nombre significa \"no nacido\"?",
+            titulo = "San Ramón Nonato",
+            texto = "Ramón vivió en Cataluña en el siglo XIII. Según la tradición, su madre murió antes del parto y a él lo " +
+                "sacaron con vida por una cesárea: por eso le dicen \"nonato\", no nacido. Es el patrono de las embarazadas " +
+                "y de los partos, y su fiesta es el 31 de agosto.",
+            conexion = "En la Argentina muchas personas embarazadas todavía le piden por un buen parto.",
+        ),
+        Curiosidad(
+            id = "santa-ana",
+            cultura = "Tradición cristiana",
+            pista = "…la abuela de Jesús tardó años en quedar embarazada?",
+            titulo = "Santa Ana y la espera",
+            texto = "Los evangelios no hablan de los padres de María. Los nombra el Protoevangelio de Santiago, un texto del " +
+                "siglo II: Ana y Joaquín llevaban muchos años sin poder tener hijos hasta que nació María. Por eso Ana es " +
+                "patrona de las abuelas y de quienes buscan un embarazo. Su fiesta es el 26 de julio.",
+            conexion = "Buscar un embarazo puede llevar tiempo: el modo \"Busco un embarazo\" te acompaña en la espera.",
+        ),
+        Curiosidad(
+            id = "santa-agueda",
+            cultura = "Santoral",
+            pista = "…existe una patrona de la salud de las mamas?",
+            titulo = "Santa Águeda de Catania",
+            texto = "Águeda fue una joven de Sicilia martirizada en el siglo III. Según su historia, le cortaron los senos, y " +
+                "por eso se la pinta llevándolos en una bandeja. Es patrona de las nodrizas y de las personas con " +
+                "enfermedades de mama. Su fiesta es el 5 de febrero.",
+            conexion = "Una buena excusa para anotar en Turnos tu control de mamas o tu mamografía.",
+        ),
+        Curiosidad(
+            id = "candelaria",
+            cultura = "Calendario cristiano",
+            pista = "…la fiesta de la Candelaria cae justo 40 días después de Navidad?",
+            titulo = "La Candelaria y la cuarentena",
+            texto = "La ley de Moisés pedía que una mujer que había dado a luz esperara 40 días antes de presentarse en el " +
+                "templo. El Evangelio de Lucas cuenta que María y José llevaron a Jesús al templo cumplido ese plazo. Por eso " +
+                "la Candelaria se celebra el 2 de febrero, 40 días después del 25 de diciembre.",
+            conexion = "Esos 40 días son el origen de la \"cuarentena\" del posparto, que hoy se sigue recomendando para recuperarse.",
+        ),
+        Curiosidad(
+            id = "venus-lucero",
+            cultura = "Cosmos",
+            pista = "…el lucero del alba y el de la tarde son el mismo planeta?",
+            titulo = "Venus, la estrella que no es estrella",
+            texto = "Lo que llamamos lucero del alba y lucero vespertino es Venus, el objeto más brillante del cielo después " +
+                "del Sol y la Luna. Vuelve a la misma posición cada 584 días, y cinco de esas vueltas suman casi exactamente " +
+                "ocho años. Los mayas lo seguían con tanta precisión que lo anotaron en el Códice de Dresde.",
+            conexion = "Otro ciclo que se aprende a predecir anotando con paciencia, como el tuyo.",
+        ),
+        Curiosidad(
+            id = "via-lactea",
+            cultura = "Cosmos y mitología griega",
+            pista = "…la palabra \"galaxia\" quiere decir \"leche\"?",
+            titulo = "La leche derramada de Hera",
+            texto = "Un mito griego cuenta que Hera estaba amamantando a Heracles bebé, y que de la leche que se derramó " +
+                "nació la franja blanca del cielo nocturno: la Vía Láctea. En griego, gala es \"leche\", y de ahí viene " +
+                "\"galaxia\". Hoy sabemos que es la luz de miles de millones de estrellas.",
+            conexion = "La lactancia, escrita en el cielo.",
+        ),
+        Curiosidad(
+            id = "pascua-luna",
+            cultura = "Calendario cristiano",
+            pista = "…la fecha de Pascua cambia cada año por culpa de la Luna?",
+            titulo = "La Pascua se calcula con la Luna",
+            texto = "La Pascua cae el primer domingo después de la primera luna llena que sigue al equinoccio de marzo. " +
+                "Por eso puede estar entre el 22 de marzo y el 25 de abril. Calcularla bien fue tan importante que durante " +
+                "siglos hubo astrónomos dedicados a hacer tablas para predecirla.",
+            conexion = "Predecir una fecha con lo que se sabe de un ciclo: lo mismo que hace Eirmena con tu período.",
+        ),
+        Curiosidad(
+            id = "pleyades",
+            cultura = "Cosmos y mundo andino",
+            pista = "…en los Andes miran unas estrellas para saber cuándo sembrar?",
+            titulo = "Las Pléyades y la siembra",
+            texto = "En junio, en los Andes de Perú y Bolivia, hay quienes se levantan de madrugada para mirar las Pléyades " +
+                "(la Qollqa, el \"depósito\"). Si se ven claras y grandes, se siembra la papa en la fecha de siempre; si se " +
+                "ven borrosas, se atrasa. En el año 2000 un estudio en la revista Nature mostró que funciona: la bruma " +
+                "anuncia los años de El Niño, que traen menos lluvia.",
+            conexion = "Saberes que nacen de observar con atención, una y otra vez.",
+        ),
+        Curiosidad(
+            id = "leavitt",
+            cultura = "Cosmos",
+            pista = "…una mujer midió el universo gracias a estrellas que \"laten\"?",
+            titulo = "Henrietta Leavitt y las estrellas con ciclo",
+            texto = "Henrietta Swan Leavitt trabajaba en el observatorio de Harvard clasificando fotos del cielo. Estudiando " +
+                "las Nubes de Magallanes, que se ven desde el hemisferio sur, notó que unas estrellas llamadas cefeidas brillan " +
+                "y se apagan con un ritmo fijo, y que cuanto más largo es su ciclo, más brillan. En 1912 publicó la regla que " +
+                "permitió medir distancias en el universo.",
+            conexion = "Un ciclo bien anotado puede explicar muchísimo.",
+        ),
+    )
+
+    /** El dato que se gana junto con la Corona de doce estrellas. */
+    val datoDeLaCorona = Curiosidad(
+        id = "corona",
+        cultura = "Dato de la corona",
+        pista = "",
+        titulo = "Estrella del mar",
+        texto = "A María se la llama Stella Maris, \"estrella del mar\", y los marineros la invocaban para orientarse de " +
+            "noche. El título viene de San Jerónimo, que alrededor del año 400 explicó que el nombre hebreo Miriam podía " +
+            "significar stilla maris, \"gota del mar\". Se cree que algún copista cambió una sola letra, stilla por stella, " +
+            "y así una gota se volvió estrella.",
+        conexion = "Completaste las doce estrellas de la corona: del cielo de los astrónomos al de los santos, todo habla de ciclos y de cuidado.",
+    )
+
     fun completa(vistas: List<String>): Boolean = todas.all { it.id in vistas }
 
-    fun porId(id: String?): Curiosidad? = todas.firstOrNull { it.id == id }
+    fun estrellasCompletas(vistas: List<String>): Boolean = estrellas.all { it.id in vistas }
 
-    /** Sortea la próxima carta entre todas; solo evita repetir la que acaba de salir. */
-    fun sortear(anterior: String?, azar: kotlin.random.Random = kotlin.random.Random): Curiosidad =
-        todas.filter { it.id != anterior }.random(azar)
+    fun porId(id: String?): Curiosidad? = todas.firstOrNull { it.id == id } ?: estrellas.firstOrNull { it.id == id }
+
+    fun esEstrella(id: String?): Boolean = estrellas.any { it.id == id }
+
+    /**
+     * Sortea la próxima carta; solo evita repetir la que acaba de salir. Con el trofeo ganado se sortea entre las
+     * de la Corona; con las dos colecciones completas devuelve null.
+     */
+    fun sortear(anterior: String?, trofeo: Boolean = false, corona: Boolean = false, azar: kotlin.random.Random = kotlin.random.Random): Curiosidad? {
+        val mazo = when {
+            !trofeo -> todas
+            !corona -> estrellas
+            else -> return null
+        }
+        return mazo.filter { it.id != anterior }.random(azar)
+    }
 }

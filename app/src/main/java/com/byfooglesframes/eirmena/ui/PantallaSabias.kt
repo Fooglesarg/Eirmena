@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -59,23 +60,29 @@ import com.byfooglesframes.eirmena.datos.Curiosidades
 fun PantallaSabias(vm: EirmenaViewModel, alVolver: () -> Unit) {
     val datos by vm.datos.collectAsState()
     val vistas = datos.ajustes.curiosidades
+    val trofeo = datos.ajustes.trofeo
+    val corona = datos.ajustes.corona
     // La carta de esta visita se fija al entrar y no cambia aunque se dé vuelta (ahí se sortea la próxima).
     val idDeHoy = rememberSaveable {
-        if (datos.ajustes.trofeo != null) "" else (datos.ajustes.proximaCarta ?: Curiosidades.sortear(null).id)
+        if (datos.ajustes.corona != null) ""
+        else datos.ajustes.proximaCarta ?: Curiosidades.sortear(null, datos.ajustes.trofeo != null)?.id ?: ""
     }
     val carta = Curiosidades.porId(idDeHoy)
+    val esEstrella = Curiosidades.esEstrella(idDeHoy)
     val repetida = rememberSaveable { idDeHoy in vistas }
     var dadaVuelta by rememberSaveable { mutableStateOf(false) }
     var coleccion by rememberSaveable { mutableStateOf(carta == null) }
     var abierta by remember { mutableStateOf<Curiosidad?>(null) }
-    val trofeo = datos.ajustes.trofeo
-    // Si el trofeo se gana en esta visita, se festeja solo, un ratito después de dar vuelta la carta.
+    // Si un premio se gana en esta visita, se festeja solo, un ratito después de dar vuelta la carta.
     val teniaTrofeo = rememberSaveable { trofeo != null }
-    var verTrofeo by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(trofeo) {
-        if (trofeo != null && !teniaTrofeo) {
+    val teniaCorona = rememberSaveable { corona != null }
+    val ganoAhora = (trofeo != null && !teniaTrofeo) || (corona != null && !teniaCorona)
+    /** 0 = ninguno, 1 = Trofeo de Lyfjaberg, 2 = Corona de doce estrellas. */
+    var verPremio by rememberSaveable { mutableStateOf(0) }
+    LaunchedEffect(trofeo, corona) {
+        if (ganoAhora) {
             delay(1400)
-            verTrofeo = true
+            verPremio = if (corona != null && !teniaCorona) 2 else 1
         }
     }
 
@@ -92,26 +99,43 @@ fun PantallaSabias(vm: EirmenaViewModel, alVolver: () -> Unit) {
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Progreso(vistas.count { id -> Curiosidades.todas.any { it.id == id } }, Curiosidades.todas.size)
+            if (trofeo == null) Progreso("Colina de Lyfjaberg", vistas.count { id -> Curiosidades.todas.any { it.id == id } }, Curiosidades.todas.size)
+            else Progreso("Corona de doce estrellas", vistas.count { id -> Curiosidades.estrellas.any { it.id == id } }, Curiosidades.estrellas.size)
 
             if (coleccion) {
-                FilaTrofeo(trofeo, Curiosidades.todas.count { it.id !in vistas }, alTocar = { verTrofeo = true })
                 if (carta == null) {
                     Text(
                         "Cuando Eirmena se actualice pueden aparecer cartas nuevas.",
                         style = MaterialTheme.typography.bodyMedium, color = Colores.TextoSuave,
                     )
                 }
+                Text("Colina de Lyfjaberg", style = MaterialTheme.typography.titleMedium, color = Colores.Vino)
+                FilaTrofeo(trofeo, Curiosidades.todas.count { it.id !in vistas }, alTocar = { verPremio = 1 })
                 Curiosidades.todas.forEachIndexed { i, c ->
                     FilaColeccion(i + 1, c, descubierta = c.id in vistas, alTocar = { abierta = c })
+                }
+
+                Text("Corona de doce estrellas", style = MaterialTheme.typography.titleMedium, color = Colores.Vino)
+                if (trofeo == null) {
+                    Text(
+                        "Una segunda colección, de cristianismo y cosmos. Se abre cuando ganes el Trofeo de Lyfjaberg.",
+                        style = MaterialTheme.typography.bodyMedium, color = Colores.TextoSuave,
+                    )
+                } else {
+                    FilaTrofeo(corona, Curiosidades.estrellas.count { it.id !in vistas }, alTocar = { verPremio = 2 }, esCorona = true)
+                    Curiosidades.estrellas.forEachIndexed { i, c ->
+                        FilaColeccion(i + 1, c, descubierta = c.id in vistas, alTocar = { abierta = c }, estrella = true)
+                    }
                 }
                 if (carta != null) {
                     OutlinedButton(onClick = { coleccion = false }, Modifier.fillMaxWidth()) { Text("Volver a la carta de hoy") }
                 }
             } else if (carta != null) {
-                CartaGiratoria(carta, dadaVuelta, repetida, alDescubrir = { dadaVuelta = true; vm.descubrir(carta.id) })
-                if (dadaVuelta && trofeo != null && !teniaTrofeo) {
-                    Button(onClick = { verTrofeo = true }, Modifier.fillMaxWidth()) { Text("¡Completaste la colección! Ver tu trofeo") }
+                CartaGiratoria(carta, dadaVuelta, repetida, esEstrella, alDescubrir = { dadaVuelta = true; vm.descubrir(carta.id) })
+                if (dadaVuelta && ganoAhora) {
+                    Button(onClick = { verPremio = if (corona != null && !teniaCorona) 2 else 1 }, Modifier.fillMaxWidth()) {
+                        Text("¡Completaste la colección! Ver tu premio")
+                    }
                 } else if (dadaVuelta) {
                     Text(
                         if (repetida) "Repetida: esta ya la tenías. Probá suerte en otro momento."
@@ -127,8 +151,11 @@ fun PantallaSabias(vm: EirmenaViewModel, alVolver: () -> Unit) {
         }
     }
 
-    if (verTrofeo && trofeo != null) {
-        VentanaTrofeo(trofeo, recienGanado = !teniaTrofeo, alCerrar = { verTrofeo = false; coleccion = true })
+    when {
+        verPremio == 1 && trofeo != null ->
+            VentanaTrofeo(trofeo, recienGanado = !teniaTrofeo, alCerrar = { verPremio = 0; coleccion = true })
+        verPremio == 2 && corona != null ->
+            VentanaTrofeo(corona, recienGanado = !teniaCorona, alCerrar = { verPremio = 0; coleccion = true }, esCorona = true)
     }
 
     abierta?.let { c ->
@@ -139,9 +166,9 @@ fun PantallaSabias(vm: EirmenaViewModel, alVolver: () -> Unit) {
 }
 
 @Composable
-private fun Progreso(vistas: Int, total: Int) {
+private fun Progreso(nombre: String, vistas: Int, total: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Descubriste $vistas de $total", style = MaterialTheme.typography.labelLarge, color = Colores.TextoSuave)
+        Text("$nombre: descubriste $vistas de $total", style = MaterialTheme.typography.labelLarge, color = Colores.TextoSuave)
         LinearProgressIndicator(
             progress = { vistas.toFloat() / total },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(50)),
@@ -153,7 +180,7 @@ private fun Progreso(vistas: Int, total: Int) {
 }
 
 @Composable
-private fun CartaGiratoria(carta: Curiosidad, dadaVuelta: Boolean, repetida: Boolean, alDescubrir: () -> Unit) {
+private fun CartaGiratoria(carta: Curiosidad, dadaVuelta: Boolean, repetida: Boolean, estrella: Boolean, alDescubrir: () -> Unit) {
     val giro by animateFloatAsState(if (dadaVuelta) 180f else 0f, tween(700), label = "giro")
 
     Box(
@@ -162,7 +189,7 @@ private fun CartaGiratoria(carta: Curiosidad, dadaVuelta: Boolean, repetida: Boo
             .clickable(enabled = !dadaVuelta, onClick = alDescubrir),
     ) {
         if (giro <= 90f) {
-            Dorso(carta)
+            Dorso(carta, estrella)
         } else {
             // Se espeja para que el texto no quede al revés.
             Frente(carta, Modifier.graphicsLayer { rotationY = 180f }, if (repetida) "REPETIDA" else "¡NUEVA!")
@@ -172,13 +199,14 @@ private fun CartaGiratoria(carta: Curiosidad, dadaVuelta: Boolean, repetida: Boo
 
 /** La carta boca abajo: solo muestra la pista. */
 @Composable
-private fun Dorso(carta: Curiosidad) {
+private fun Dorso(carta: Curiosidad, estrella: Boolean) {
     Column(
-        Modifier.fillMaxWidth().heightIn(min = 420.dp).clip(RoundedCornerShape(28.dp)).background(Colores.Terracota).padding(28.dp),
+        Modifier.fillMaxWidth().heightIn(min = 420.dp).clip(RoundedCornerShape(28.dp))
+            .background(if (estrella) Colores.Vino else Colores.Terracota).padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
     ) {
-        Logo(tamano = 88)
+        if (estrella) DibujoCorona(Modifier.size(96.dp)) else Logo(tamano = 88)
         Text("¿Sabías que…", style = MaterialTheme.typography.headlineMedium, color = Colores.Crema, textAlign = TextAlign.Center)
         Text(carta.pista.removePrefix("…"), style = MaterialTheme.typography.titleMedium, color = Colores.Crema, textAlign = TextAlign.Center)
         Spacer(Modifier.height(8.dp))
@@ -220,7 +248,7 @@ private fun Frente(carta: Curiosidad, modifier: Modifier = Modifier, sello: Stri
 }
 
 @Composable
-private fun FilaColeccion(numero: Int, c: Curiosidad, descubierta: Boolean, alTocar: () -> Unit) {
+private fun FilaColeccion(numero: Int, c: Curiosidad, descubierta: Boolean, alTocar: () -> Unit, estrella: Boolean = false) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp))
             .background(if (descubierta) Colores.Tarjeta else Colores.CremaOscura)
@@ -230,7 +258,7 @@ private fun FilaColeccion(numero: Int, c: Curiosidad, descubierta: Boolean, alTo
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         Box(
-            Modifier.clip(RoundedCornerShape(12.dp)).background(if (descubierta) Colores.Terracota else Colores.Linea)
+            Modifier.clip(RoundedCornerShape(12.dp)).background(if (!descubierta) Colores.Linea else if (estrella) Colores.Vino else Colores.Terracota)
                 .padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             Text("$numero", style = MaterialTheme.typography.labelLarge, color = if (descubierta) Color.White else Colores.TextoSuave)

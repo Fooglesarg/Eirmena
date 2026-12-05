@@ -91,6 +91,49 @@ object Informes {
             b += Bloque.Lista(est.animos.take(6).map { (an, n) -> "${an.nombre}: $n días" + patron(est.animoPorFase, an.nombre) })
         }
 
+        val delPeriodo = datos.dias.values.filter { it.fecha in desde..hoy }.sortedBy { it.fecha }
+
+        val conDolor = delPeriodo.filter { (it.dolor ?: 0) > 0 || it.medicamentos.isNotEmpty() }
+        if (conDolor.isNotEmpty()) {
+            b += Bloque.Titulo("Dolor")
+            val periodos = Ciclos.periodos(datos.dias).filter { it.fin >= desde }
+            val filas = periodos.mapNotNull { per ->
+                val dias = delPeriodo.filter { it.fecha >= per.inicio.minusDays(2) && it.fecha <= per.fin }
+                val maximo = dias.mapNotNull { it.dolor }.maxOrNull() ?: return@mapNotNull null
+                listOf(f(per.inicio), "$maximo/10", "${dias.count { (it.dolor ?: 0) > 0 }}", "${dias.count { it.medicamentos.isNotEmpty() }}")
+            }
+            if (filas.isNotEmpty()) {
+                b += Bloque.Tabla(listOf("Período", "Dolor máximo", "Días con dolor", "Días con medicación"), filas.reversed())
+            }
+            b += Bloque.Lista(buildList {
+                add("Días con dolor anotado: ${conDolor.count { (it.dolor ?: 0) > 0 }} (máximo ${conDolor.mapNotNull { it.dolor }.maxOrNull() ?: 0}/10).")
+                val zonas = conDolor.flatMap { it.zonasDolor }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                if (zonas.isNotEmpty()) add("Dónde: " + zonas.joinToString { "${it.key.nombre.lowercase()} (${it.value} días)" } + ".")
+                val remedios = conDolor.flatMap { it.medicamentos }.groupingBy { it }.eachCount().entries.sortedByDescending { it.value }
+                if (remedios.isNotEmpty()) add("Medicación: " + remedios.joinToString { "${it.key.nombre.lowercase()} (${it.value} días)" } + ".")
+            })
+        }
+
+        val pesos = delPeriodo.filter { it.peso != null }
+        val presiones = delPeriodo.filter { it.presionAlta != null && it.presionBaja != null }
+        val suenos = delPeriodo.mapNotNull { it.horasSueno }
+        val sofocos = delPeriodo.mapNotNull { it.sofocos }
+        if (pesos.isNotEmpty() || presiones.isNotEmpty() || suenos.isNotEmpty() || sofocos.isNotEmpty()) {
+            b += Bloque.Titulo("Cuerpo y sueño")
+            b += Bloque.Lista(buildList {
+                if (pesos.isNotEmpty()) add("Peso: ${kg(pesos.first().peso!!)} kg el ${f(pesos.first().fecha)}" +
+                    if (pesos.size > 1) "; ${kg(pesos.last().peso!!)} kg el ${f(pesos.last().fecha)}." else ".")
+                if (suenos.isNotEmpty()) add("Horas de sueño: promedio ${kg(suenos.average())} h en ${suenos.size} noches anotadas.")
+                if (sofocos.isNotEmpty()) add("Sofocos: promedio ${kg(sofocos.average())} por día en ${sofocos.size} días anotados (máximo ${sofocos.max()}).")
+            })
+            if (presiones.isNotEmpty()) {
+                b += Bloque.Tabla(
+                    listOf("Fecha", "Presión (mmHg)"),
+                    presiones.takeLast(12).reversed().map { listOf(f(it.fecha), "${it.presionAlta}/${it.presionBaja}") },
+                )
+            }
+        }
+
         val alertas = Alertas.calcular(datos, hoy)
         if (alertas.isNotEmpty()) {
             b += Bloque.Titulo("Patrones que Eirmena sugirió consultar")
@@ -126,6 +169,8 @@ object Informes {
                 "Eirmena no es un dispositivo médico ni hace diagnósticos.",
         )
     }
+
+    private fun kg(v: Double): String = "%.1f".format(v).replace('.', ',').removeSuffix(",0")
 
     /** " (sobre todo en la fase lútea)" si un síntoma se concentra en una fase. */
     private fun patron(filas: List<FilaFase>, nombre: String): String {

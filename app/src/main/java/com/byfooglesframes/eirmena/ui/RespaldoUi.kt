@@ -60,7 +60,7 @@ fun rememberExportador(vm: EirmenaViewModel): () -> Unit {
 }
 
 @Composable
-private fun DialogoContrasenaNueva(alConfirmar: (CharArray) -> Unit, alCancelar: () -> Unit) {
+fun DialogoContrasenaNueva(alConfirmar: (CharArray) -> Unit, alCancelar: () -> Unit, boton: String = "Exportar") {
     var a by remember { mutableStateOf("") }
     var b by remember { mutableStateOf("") }
     val error = when {
@@ -84,7 +84,7 @@ private fun DialogoContrasenaNueva(alConfirmar: (CharArray) -> Unit, alCancelar:
             }
         },
         confirmButton = {
-            TextButton(onClick = { alConfirmar(a.toCharArray()) }, enabled = a.length >= 6 && a == b) { Text("Exportar") }
+            TextButton(onClick = { alConfirmar(a.toCharArray()) }, enabled = a.length >= 6 && a == b) { Text(boton) }
         },
         dismissButton = { TextButton(onClick = alCancelar) { Text("Cancelar") } },
         containerColor = Colores.Tarjeta,

@@ -30,9 +30,10 @@ object Alertas {
 
     fun calcular(datos: Datos, hoy: LocalDate = LocalDate.now()): List<Alerta> {
         val etapa = datos.ajustes.etapa
-        if (etapa == EtapaVida.EMBARAZO) return emptyList()
+        val presion = presionAlta(datos, etapa == EtapaVida.EMBARAZO, hoy)
+        if (etapa == EtapaVida.EMBARAZO) return listOfNotNull(presion)
         val periodos = Ciclos.periodos(datos.dias)
-        if (periodos.isEmpty()) return emptyList()
+        if (periodos.isEmpty()) return listOfNotNull(presion)
         // En la perimenopausia los ciclos cambian solos: no se los juzga. En los primeros ciclos, lo normal es más amplio (21 a 45 días).
         val peri = etapa == EtapaVida.PERIMENOPAUSIA
         val primeros = etapa == EtapaVida.PRIMEROS_CICLOS
@@ -122,6 +123,18 @@ object Alertas {
                 "o duele al tener relaciones o al ir al baño, consultá: puede ser endometriosis y tiene tratamiento.",
         )
 
+        // Dolor de 7 o más en el período, en 2 de los últimos 3: vale consultarlo aunque los cólicos no se hayan anotado.
+        val conDolorFuerte = terminados.count { p -> dias(p.inicio.minusDays(2), p.fin).any { f -> (datos.dias[f]?.dolor ?: 0) >= 7 } }
+        if (terminados.size >= 2 && conDolorFuerte >= 2 && lista.none { it.id == "dolor" }) lista += Alerta(
+            "dolor-fuerte", "Dolor fuerte en el período",
+            "En $conDolorFuerte de tus últimos ${terminados.size} períodos anotaste un dolor de 7 o más sobre 10.",
+            "Un dolor así no es algo que haya que aguantar. Consultalo, sobre todo si no se calma con los analgésicos " +
+                "comunes, te hace faltar a tus actividades o duele al tener relaciones o al ir al baño: puede ser " +
+                "endometriosis o adenomiosis, y tienen tratamiento. Llevá el informe de Eirmena con tu registro de dolor.",
+        )
+
+        presion?.let { lista += it }
+
         if (premenstrualRecurrente(datos, periodos)) lista += Alerta(
             "spm", "Tu ánimo cambia antes del período",
             "En tus últimos 3 ciclos anotaste tristeza, irritabilidad, ansiedad o cambios de humor sobre todo en la semana " +
@@ -130,6 +143,32 @@ object Alertas {
                 "contalo en la consulta: puede ser un trastorno disfórico premenstrual (TDPM) y se puede tratar.",
         )
         return lista
+    }
+
+    /**
+     * Presión de 140/90 o más. En el embarazo alcanza con una medición de los últimos 7 días, y el id lleva la
+     * fecha para que una medición nueva vuelva a avisar. Fuera del embarazo, dos mediciones en 30 días.
+     */
+    private fun presionAlta(datos: Datos, embarazo: Boolean, hoy: LocalDate): Alerta? {
+        val altas = datos.dias.values
+            .filter { (it.presionAlta ?: 0) >= 140 || (it.presionBaja ?: 0) >= 90 }
+            .filter { ChronoUnit.DAYS.between(it.fecha, hoy) in 0..(if (embarazo) 6L else 29L) }
+            .sortedBy { it.fecha }
+        if (embarazo && altas.isNotEmpty()) {
+            val u = altas.last()
+            return Alerta(
+                "presion-embarazo-${u.fecha}", "Presión alta en el embarazo",
+                "Anotaste una presión de ${u.presionAlta}/${u.presionBaja} mmHg.",
+                "Consultá hoy mismo en tu centro de salud o en la guardia, aunque te sientas bien. Si además tenés dolor de " +
+                    "cabeza fuerte, ves luces o manchas, o te duele arriba de la panza, andá a la guardia ya.",
+            )
+        }
+        if (!embarazo && altas.size >= 2) return Alerta(
+            "presion-alta", "Presión alta",
+            "En el último mes anotaste ${altas.size} mediciones de 140/90 mmHg o más.",
+            "Pedí un turno para controlarla. La presión alta casi nunca da síntomas, y tratarla a tiempo cuida el corazón y los riñones.",
+        )
+        return null
     }
 
     /** Las alertas que todavía no se marcaron como vistas (o se vieron hace mucho). */

@@ -84,6 +84,15 @@ fun PantallaHoy(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit, abrir: (Sub
         if (embarazo != null) {
             TarjetaEmbarazo(embarazo, hoy, alVerMas = { abrir(Sub.EMBARAZO) })
             OutlinedButton(onClick = { abrirDia(hoy) }, modifier = Modifier.fillMaxWidth()) { Text("Anotar mi día") }
+            val semana = com.byfooglesframes.eirmena.educacion.Gestacion.semanas(embarazo.fum, hoy)
+            if (semana >= 28) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { abrir(Sub.MOVIMIENTOS) }, modifier = Modifier.weight(1f)) { Text("Movimientos") }
+                    if (semana >= 34 || datos.contracciones.isNotEmpty()) {
+                        OutlinedButton(onClick = { abrir(Sub.CONTRACCIONES) }, modifier = Modifier.weight(1f)) { Text("Contracciones") }
+                    }
+                }
+            }
         } else if (estado == null) {
             if (etapa == EtapaVida.PRIMEROS_CICLOS) {
                 SinDatosPrimeros(alVenirHoy = { vm.empezoPeriodo(hoy) }, alElegirFecha = { elegirFecha = true }, alLeer = { abrirArticulo("primera-menstruacion") })
@@ -114,7 +123,35 @@ fun PantallaHoy(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit, abrir: (Sub
         if (etapa == EtapaVida.BUSCO_EMBARAZO && embarazo == null) {
             estadoFertil(datos, prediccion, hoy)?.let { TarjetaFertil(it, alTocar = { abrir(Sub.FERTILIDAD) }) }
         }
-        if (etapa == EtapaVida.PERIMENOPAUSIA) TarjetaPerimenopausia(prediccion.ultimoInicio, hoy, alLeer = { abrirArticulo("perimenopausia") })
+        if (etapa == EtapaVida.PERIMENOPAUSIA) {
+            TarjetaPerimenopausia(prediccion.ultimoInicio, hoy, alLeer = { abrirArticulo("perimenopausia") })
+            OutlinedButton(onClick = { abrir(Sub.CUERPO) }, modifier = Modifier.fillMaxWidth()) { Text("Ver mis sofocos y mi sueño") }
+        }
+
+        // Próximo turno de la semana.
+        datos.turnos.firstOrNull { !it.hecho && it.fecha >= hoy && ChronoUnit.DAYS.between(hoy, it.fecha) <= 7 }?.let { t ->
+            Tarjeta(Modifier.clickable { abrir(Sub.TURNOS) }, color = Colores.CremaOscura) {
+                Text("PRÓXIMO TURNO", style = MaterialTheme.typography.labelSmall, color = Colores.TextoSuave)
+                val dias = ChronoUnit.DAYS.between(hoy, t.fecha)
+                Text(
+                    t.titulo + when (dias) { 0L -> " · hoy"; 1L -> " · mañana"; else -> " · en $dias días" } + (t.hora?.let { " a las ${textoHora(it)}" } ?: ""),
+                    style = MaterialTheme.typography.titleMedium, color = Colores.Vino,
+                )
+                if (t.nota.isNotBlank()) Text(t.nota, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+
+        // Lista de compras, si el período está cerca y falta algo.
+        val faltan = datos.compras.filter { it.falta }
+        if (embarazo == null && estado != null && faltan.isNotEmpty() && estado.diaDelPeriodo == null &&
+            estado.diasParaProximo <= datos.ajustes.avisos.diasCompras
+        ) {
+            Tarjeta(Modifier.clickable { abrir(Sub.COMPRAS) }, color = Colores.CremaOscura) {
+                Text("ANTES DE TU PERÍODO", style = MaterialTheme.typography.labelSmall, color = Colores.TextoSuave)
+                Text("Te falta: " + faltan.joinToString { it.texto.lowercase() }, style = MaterialTheme.typography.bodyLarge)
+                Text("Ver la lista →", style = MaterialTheme.typography.labelLarge, color = Colores.Terracota)
+            }
+        }
         datos.ajustes.embarazo?.takeIf { e -> embarazo == null && e.fin != null && ChronoUnit.DAYS.between(e.fin, hoy) in 0..90 }?.let { e ->
             TarjetaDespues(e.resultado, alLeer = { abrirArticulo("posparto") })
         }
@@ -137,7 +174,12 @@ fun PantallaHoy(vm: EirmenaViewModel, abrirDia: (LocalDate) -> Unit, abrir: (Sub
 
         if (embarazo == null) TarjetaBienestar(datos, alTocar = { abrir(Sub.BIENESTAR) })
 
-        TarjetaSabias(if (datos.ajustes.trofeo != null) null else Curiosidades.porId(datos.ajustes.proximaCarta), alTocar = { abrir(Sub.SABIAS) })
+        TarjetaSabias(
+            if (datos.ajustes.corona != null) null else Curiosidades.porId(datos.ajustes.proximaCarta),
+            completo = if (datos.ajustes.corona != null) "Completaste las dos colecciones: el Trofeo de Lyfjaberg y la Corona de doce estrellas." else null,
+            estrella = Curiosidades.esEstrella(datos.ajustes.proximaCarta),
+            alTocar = { abrir(Sub.SABIAS) },
+        )
 
         Text(
             "Las fechas son estimaciones a partir de tu historial. Eirmena no es un método anticonceptivo " +
@@ -403,15 +445,16 @@ private fun ResumenDia(r: RegistroDia, alTocar: () -> Unit) {
 
 /** Invitación al minijuego: muestra la pista de la próxima carta sin descubrir. */
 @Composable
-private fun TarjetaSabias(proxima: Curiosidad?, alTocar: () -> Unit) {
-    Tarjeta(Modifier.clickable(onClick = alTocar), color = Colores.Terracota) {
+private fun TarjetaSabias(proxima: Curiosidad?, completo: String?, estrella: Boolean, alTocar: () -> Unit) {
+    Tarjeta(Modifier.clickable(onClick = alTocar), color = if (estrella) Colores.Vino else Colores.Terracota) {
+        if (estrella) Text("CORONA DE DOCE ESTRELLAS", style = MaterialTheme.typography.labelSmall, color = Colores.OroClaro)
         Text("¿Sabías que…", style = MaterialTheme.typography.titleLarge, color = Colores.Crema)
         Text(
-            proxima?.pista?.removePrefix("…") ?: "Completaste la colección y ganaste el Trofeo de Lyfjaberg.",
+            proxima?.pista?.removePrefix("…") ?: completo ?: "",
             style = MaterialTheme.typography.bodyLarge, color = Colores.Crema,
         )
         Text(
-            if (proxima != null) "Tocá para dar vuelta la carta" else "Ver mi trofeo",
+            if (proxima != null) "Tocá para dar vuelta la carta" else "Ver mis premios",
             style = MaterialTheme.typography.labelMedium, color = Colores.RosaClaro,
         )
     }

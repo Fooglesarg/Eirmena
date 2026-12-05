@@ -1,6 +1,7 @@
 package com.byfooglesframes.eirmena.datos
 
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 
 /** Intensidad del sangrado de un día. MANCHADO no cuenta como inicio de período. */
@@ -85,6 +86,28 @@ data class Embarazo(val fum: LocalDate, val fin: LocalDate? = null, val resultad
     val fechaProbable: LocalDate get() = fum.plusDays(280)
 }
 
+/** Dónde dolió. */
+enum class ZonaDolor(val nombre: String) {
+    VIENTRE("Vientre bajo"),
+    ESPALDA("Espalda baja"),
+    CABEZA("Cabeza"),
+    SENOS("Senos"),
+    PIERNAS("Piernas"),
+    SEXO("Durante el sexo"),
+    BANO("Al ir al baño"),
+}
+
+/** Lo que se tomó para el dolor. */
+enum class Medicamento(val nombre: String) {
+    IBUPROFENO("Ibuprofeno"),
+    PARACETAMOL("Paracetamol"),
+    MEFENAMICO("Ácido mefenámico"),
+    DICLOFENAC("Diclofenac"),
+    NAPROXENO("Naproxeno"),
+    BUSCAPINA("Antiespasmódico"),
+    OTRO("Otro"),
+}
+
 enum class Relacion(val nombre: String) {
     CON_PRESERVATIVO("Con preservativo"),
     SIN_PRESERVATIVO("Sin preservativo"),
@@ -110,12 +133,26 @@ data class RegistroDia(
     val moco: Moco? = null,
     val testOvulacion: Test? = null,
     val testEmbarazo: Test? = null,
+    /** Dolor del 0 (nada) al 10 (el peor imaginable). */
+    val dolor: Int? = null,
+    val zonasDolor: Set<ZonaDolor> = emptySet(),
+    val medicamentos: Set<Medicamento> = emptySet(),
+    /** En kilos. */
+    val peso: Double? = null,
+    /** Presión arterial en mmHg (máxima / mínima). */
+    val presionAlta: Int? = null,
+    val presionBaja: Int? = null,
+    val horasSueno: Double? = null,
+    /** Cantidad de sofocos del día. */
+    val sofocos: Int? = null,
 ) {
     val vacio: Boolean
         get() = flujo == null && nota.isBlank() && sintomas.isEmpty() && animo.isEmpty() &&
             energia == null && sueno == null && deseo == null && relaciones.isEmpty() &&
             !pastillaEmergencia && !pastillaTomada && temperatura == null && moco == null &&
-            testOvulacion == null && testEmbarazo == null
+            testOvulacion == null && testEmbarazo == null && dolor == null && zonasDolor.isEmpty() &&
+            medicamentos.isEmpty() && peso == null && presionAlta == null && presionBaja == null &&
+            horasSueno == null && sofocos == null
 
     /** Tiene algo anotado además del sangrado (para el punto del calendario). */
     val tieneDetalle: Boolean get() = !copy(flujo = null).vacio
@@ -129,7 +166,44 @@ data class Avisos(
     val horaRegistro: LocalTime = LocalTime.of(21, 0),
     /** El texto de la notificación no dice nada del ciclo (por si otra persona ve el teléfono). */
     val discretos: Boolean = true,
+    /** El día antes y el mismo día de cada turno médico. */
+    val turnos: Boolean = true,
+    /** Unos días antes del período, si en la lista de compras falta algo. */
+    val compras: Boolean = true,
+    val diasCompras: Int = 3,
 )
+
+enum class TipoTurno(val nombre: String) {
+    GINECOLOGIA("Control ginecológico"),
+    PAP("PAP o test de VPH"),
+    ECOGRAFIA("Ecografía"),
+    MAMOGRAFIA("Mamografía"),
+    ANALISIS("Análisis"),
+    PRENATAL("Control de embarazo"),
+    VACUNA("Vacuna"),
+    OTRO("Otro"),
+}
+
+data class Turno(
+    val id: String,
+    val fecha: LocalDate,
+    val hora: LocalTime? = null,
+    val tipo: TipoTurno = TipoTurno.GINECOLOGIA,
+    /** Lugar, profesional o lo que haya que llevar. */
+    val nota: String = "",
+    val hecho: Boolean = false,
+) {
+    val titulo: String get() = tipo.nombre
+}
+
+/** Una contracción: de cuándo empezó a cuándo terminó ([fin] null si está en curso). */
+data class Contraccion(val inicio: LocalDateTime, val fin: LocalDateTime? = null)
+
+/** Un rato contando movimientos del bebé ([fin] null si se está contando). */
+data class SesionMovimientos(val inicio: LocalDateTime, val cantidad: Int = 0, val fin: LocalDateTime? = null)
+
+/** Algo de la lista de compras para el período. [falta] = hay que comprarlo. */
+data class ItemCompra(val texto: String, val falta: Boolean = true)
 
 data class Ajustes(
     /** Duración del ciclo que la persona cree tener; se usa hasta tener historial propio. */
@@ -143,6 +217,10 @@ data class Ajustes(
     val proximaCarta: String? = null,
     /** Día en que se completó la colección y se ganó el trofeo, o null. */
     val trofeo: LocalDate? = null,
+    /** Día en que se completó la segunda colección (la Corona de doce estrellas), o null. */
+    val corona: LocalDate? = null,
+    /** El widget de la pantalla de inicio muestra solo un número, sin palabras sobre el ciclo. */
+    val widgetDiscreto: Boolean = true,
     /** Alertas de salud que la persona marcó como vistas, con la fecha. */
     val alertasVistas: Map<String, LocalDate> = emptyMap(),
     val anticonceptivo: Anticonceptivo = Anticonceptivo(),
@@ -156,6 +234,10 @@ data class Ajustes(
 data class Datos(
     val ajustes: Ajustes = Ajustes(),
     val dias: Map<LocalDate, RegistroDia> = emptyMap(),
+    val turnos: List<Turno> = emptyList(),
+    val contracciones: List<Contraccion> = emptyList(),
+    val movimientos: List<SesionMovimientos> = emptyList(),
+    val compras: List<ItemCompra> = emptyList(),
 ) {
     fun conDia(registro: RegistroDia): Datos =
         copy(dias = if (registro.vacio) dias - registro.fecha else dias + (registro.fecha to registro))
@@ -166,6 +248,10 @@ data class Datos(
     fun combinarCon(otros: Datos): Datos = copy(
         dias = dias + otros.dias,
         ajustes = ajustes.copy(curiosidades = (ajustes.curiosidades + otros.ajustes.curiosidades).distinct()),
+        turnos = (turnos.filter { t -> otros.turnos.none { it.id == t.id } } + otros.turnos).sortedBy { it.fecha },
+        contracciones = (contracciones + otros.contracciones).distinctBy { it.inicio }.sortedBy { it.inicio },
+        movimientos = (movimientos + otros.movimientos).distinctBy { it.inicio }.sortedBy { it.inicio },
+        compras = (compras + otros.compras.filter { o -> compras.none { it.texto.equals(o.texto, true) } }),
     )
 
     companion object {

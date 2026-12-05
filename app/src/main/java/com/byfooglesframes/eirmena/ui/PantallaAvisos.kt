@@ -91,6 +91,12 @@ fun PantallaAvisos(vm: EirmenaViewModel, alVolver: () -> Unit, abrirAnticoncepti
                 "Un recordatorio para anotar cómo te sentiste, a las ${textoHora(av.horaRegistro)}.",
                 av.registroDiario,
             ) { v -> cambiar { it.copy(registroDiario = v) } }
+            Interruptor("Turnos médicos", "El día antes a las 19 y el mismo día.", av.turnos) { v -> cambiar { it.copy(turnos = v) } }
+            Interruptor(
+                "Lista para el período",
+                "${Fechas.dias(av.diasCompras)} antes del período, si en tu lista falta algo.",
+                av.compras,
+            ) { v -> cambiar { it.copy(compras = v) } }
             if (av.registroDiario) {
                 OutlinedButton(onClick = { elegirHora = true }, modifier = Modifier.fillMaxWidth()) {
                     Text("Cambiar hora: ${textoHora(av.horaRegistro)}")

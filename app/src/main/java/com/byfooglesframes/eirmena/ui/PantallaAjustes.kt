@@ -93,7 +93,22 @@ fun PantallaAjustes(
 
         Seccion("Anticonceptivo y avisos") {
             Fila("Método anticonceptivo", ajustes.anticonceptivo.metodo.nombre, alTocar = { abrir(Sub.ANTICONCEPTIVO) })
-            Fila("Avisos", "Período, anticonceptivo y registro diario.", alTocar = { abrir(Sub.AVISOS) })
+            Fila("Avisos", "Período, anticonceptivo, turnos y registro diario.", alTocar = { abrir(Sub.AVISOS) })
+        }
+
+        Seccion("Organización") {
+            Fila("Turnos médicos", if (datos.turnos.any { !it.hecho && it.fecha >= java.time.LocalDate.now() }) "Tenés turnos próximos." else "Controles, estudios y vacunas, con aviso.", alTocar = { abrir(Sub.TURNOS) })
+            Fila("Lista para el período", datos.compras.count { it.falta }.let { if (it == 0) "Lo que necesitás tener a mano." else "Te faltan $it cosas." }, alTocar = { abrir(Sub.COMPRAS) })
+            Fila("Buscar en tu historial", "Notas, síntomas, dolor y remedios.", alTocar = { abrir(Sub.BUSCAR) })
+            Fila("Cuerpo y sueño", "Peso, presión, horas de sueño y sofocos.", alTocar = { abrir(Sub.CUERPO) })
+        }
+
+        Seccion("Widget") {
+            Interruptor(
+                "Widget discreto",
+                "Muestra solo un número y \"días\", sin hablar del ciclo. Para agregarlo, mantené apretada la pantalla de inicio y elegí Widgets → Eirmena.",
+                ajustes.widgetDiscreto,
+            ) { v -> vm.cambiarAjustes { it.copy(widgetDiscreto = v) } }
         }
 
         Seccion("Respaldo") {
@@ -104,6 +119,12 @@ fun PantallaAjustes(
             )
             Fila("Exportar respaldo", "Archivo .json cifrado con una contraseña.", alTocar = exportar)
             Fila("Importar respaldo", "Recuperar tu historial desde un archivo.", alTocar = importar)
+            val auto by vm.estadoAuto.collectAsState()
+            Fila(
+                "Respaldo automático",
+                if (auto.activo) "Activado: cada semana en ${auto.carpeta}." else "Cada semana, cifrado, en una carpeta que elijas.",
+                alTocar = { abrir(Sub.RESPALDO_AUTO) },
+            )
         }
 
         Seccion("Datos") {

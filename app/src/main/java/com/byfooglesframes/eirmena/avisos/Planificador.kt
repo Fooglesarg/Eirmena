@@ -117,7 +117,7 @@ object Planificador {
 
     private fun crearCanal(context: Context) {
         val canal = NotificationChannel(CANAL, "Recordatorios", NotificationManager.IMPORTANCE_DEFAULT).apply {
-            description = "Período, anticonceptivo y registro diario"
+            description = "Período, anticonceptivo, turnos y registro diario"
             lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
         }
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(canal)
